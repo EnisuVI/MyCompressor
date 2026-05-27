@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COMPRESS // Image Compressor</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:    #0a0a0a;
+  --bg2:   #111111;
+  --bg3:   #1a1a1a;
+  --border:       rgba(255,255,255,0.08);
+  --border-h:     rgba(255,255,255,0.18);
+  --text:         #f0f0f0;
+  --muted:        #666;
+  --dim:          #333;
+  --accent:       #00ff88;
+  --accent-dim:   rgba(0,255,136,0.10);
+  --accent-b:     rgba(0,255,136,0.28);
+  --yellow:       #ffd700;
+  --yellow-dim:   rgba(255,215,0,0.09);
+  --red:          #ff4455;
+  --red-dim:      rgba(255,68,85,0.09);
+  --font: 'IBM Plex Mono', monospace;
+}
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+@keyframes fadeUp { from { opacity:0; transform:translateY(14px) } to { opacity:1; transform:translateY(0) } }
+@keyframes spin   { to { transform: rotate(360deg) } }
+@keyframes blink  { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.page { display: grid; grid-template-columns: 230px 1fr; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+/* Header */
+header { grid-column: 1/-1; border-bottom: 1px solid var(--border); padding: 2rem 2.5rem 1.75rem; animation: fadeUp .4s ease both; }
+.eyebrow { font-size:.62rem; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:.45rem; }
+h1 { font-size: clamp(2rem,4.5vw,3rem); font-weight:700; letter-spacing:-.02em; line-height:1; margin-bottom:.55rem; }
+h1 span { color: var(--accent); }
+.subtitle { font-size:.76rem; color:var(--muted); line-height:1.65; max-width:500px; margin-bottom:1.1rem; }
+.badges { display:flex; gap:.45rem; flex-wrap:wrap; }
+.badge { font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; padding:.28rem .7rem; border:1px solid; border-radius:2px; }
+.badge-g { border-color:var(--accent); color:var(--accent); }
+.badge-y { border-color:var(--yellow); color:var(--yellow); }
+.badge-w { border-color:var(--border-h); color:var(--muted); }
+
+/* Sidebar */
+aside { border-right:1px solid var(--border); padding:1.75rem 0; animation: fadeUp .4s .1s ease both; animation-fill-mode:both; }
+.s-group { margin-bottom:1.6rem; }
+.s-label { display:block; font-size:.58rem; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); padding:0 1.4rem; margin-bottom:.45rem; }
+.s-item { display:flex; align-items:center; gap:.55rem; padding:.42rem 1.4rem; font-size:.76rem; color:var(--muted); border-left:2px solid transparent; transition:color .15s,background .15s; }
+.s-item.active { color:var(--accent); border-left-color:var(--accent); background:var(--accent-dim); }
+.s-dot { width:5px; height:5px; border-radius:50%; background:currentColor; flex-shrink:0; }
+
+/* Main */
+main { padding:2.5rem; animation: fadeUp .4s .15s ease both; animation-fill-mode:both; }
+h2 { font-size:1.75rem; font-weight:700; letter-spacing:-.02em; margin-bottom:1.5rem; }
+
+/* Info box */
+.info-box { background:var(--accent-dim); border:1px solid var(--accent-b); border-radius:3px; padding:.8rem 1.1rem; font-size:.73rem; color:var(--accent); line-height:1.7; margin-bottom:1.4rem; }
+.info-box strong { font-weight:700; }
+
+/* Drop zone */
+.drop-zone { border:1px dashed var(--border-h); border-radius:4px; padding:2.75rem 2rem; text-align:center; cursor:pointer; background:var(--bg2); position:relative; margin-bottom:1.25rem; transition:border-color .2s,background .2s; }
+.drop-zone:hover, .drop-zone.over { border-color:var(--accent); background:var(--accent-dim); }
+.drop-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.drop-icon { font-size:1.8rem; margin-bottom:.6rem; }
+.drop-title { font-size:.88rem; font-weight:600; margin-bottom:.25rem; }
+.drop-sub { font-size:.7rem; color:var(--muted); }
+
+/* Workspace */
+#workspace { display:none; }
+#workspace.show { display:block; }
+
+/* Controls */
+.controls-card { background:var(--bg2); border:1px solid var(--border); border-radius:4px; padding:1.2rem 1.4rem; margin-bottom:1.25rem; }
+.ctrl-row { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+.ctrl-row:last-child { margin-bottom:0; }
+.ctrl-label { font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); min-width:80px; }
+
+/* Slider */
+.slider-wrap { flex:1; display:flex; align-items:center; gap:.75rem; min-width:160px; }
+input[type=range] {
+  flex:1; -webkit-appearance:none; height:3px;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) var(--pct,80%), var(--border-h) var(--pct,80%), var(--border-h) 100%);
+  border-radius:2px; outline:none; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--accent); cursor:pointer; border:2px solid var(--bg); box-shadow:0 0 0 2px var(--accent-b); }
+input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--accent); cursor:pointer; border:2px solid var(--bg); }
+.slider-val { font-size:.8rem; font-weight:700; color:var(--accent); min-width:36px; text-align:right; }
+
+/* Format select */
+select {
+  background:var(--bg3); border:1px solid var(--border-h); border-radius:3px;
+  padding:.45rem .7rem; font-family:var(--font); font-size:.76rem; font-weight:600;
+  color:var(--accent); cursor:pointer; outline:none; letter-spacing:.05em; transition:border-color .15s;
+}
+select:hover, select:focus { border-color:var(--accent); }
+
+/* Before/after */
+.preview-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.25rem; }
+.preview-box { background:var(--bg2); border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+.preview-header { display:flex; justify-content:space-between; align-items:center; padding:.6rem .9rem; border-bottom:1px solid var(--border); }
+.preview-tag { font-size:.6rem; letter-spacing:.12em; text-transform:uppercase; }
+.preview-tag.before { color:var(--muted); }
+.preview-tag.after  { color:var(--accent); }
+.preview-size { font-size:.68rem; font-weight:600; }
+.preview-size.before { color:var(--muted); }
+.preview-size.after  { color:var(--accent); }
+.preview-img-wrap { position:relative; width:100%; aspect-ratio:16/10; overflow:hidden; background: repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg2) 0% 50%) 0 0 / 16px 16px; display:flex; align-items:center; justify-content:center; }
+.preview-img-wrap img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
+
+/* Saving badge */
+.saving-badge { display:inline-block; background:var(--accent-dim); border:1px solid var(--accent-b); border-radius:2px; padding:.2rem .55rem; font-size:.65rem; font-weight:700; color:var(--accent); letter-spacing:.06em; }
+.saving-badge.warn { background:var(--yellow-dim); border-color:rgba(255,215,0,.28); color:var(--yellow); }
+
+/* Buttons */
+.btn-row { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+.btn { padding:.48rem 1.2rem; border:none; border-radius:3px; font-family:var(--font); font-size:.72rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; transition:opacity .15s,transform .1s; position:relative; }
+.btn:active { transform:scale(.97); }
+.btn:disabled { opacity:.3; cursor:not-allowed; transform:none; }
+.btn-primary { background:var(--accent); color:#000; }
+.btn-primary:hover { opacity:.82; }
+.btn-ghost { background:transparent; border:1px solid var(--border-h); color:var(--muted); }
+.btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+.btn.spin-it { color:transparent; }
+.btn.spin-it::after { content:''; position:absolute; inset:0; margin:auto; width:13px; height:13px; border:2px solid #000; border-top-color:transparent; border-radius:50%; animation:spin .6s linear infinite; }
+
+/* Status */
+#status { display:none; padding:.6rem 1rem; border-radius:3px; font-size:.73rem; border-left:3px solid; }
+#status.show { display:block; }
+#status.processing { background:var(--yellow-dim); border-color:var(--yellow); color:var(--yellow); }
+#status.done  { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+#status.error { background:var(--red-dim);    border-color:var(--red);   color:var(--red); }
+
+/* Stats */
+.stats-row { display:flex; gap:1.5rem; flex-wrap:wrap; font-size:.72rem; color:var(--muted); }
+.stat strong { color:var(--text); font-weight:600; }
+
+/* Cursor */
+.cursor { animation: blink 1s step-end infinite; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="eyebrow">// Outil de compression</div>
+    <h1>MY<span>.</span>COMPRESSOR<span class="cursor" style="color:var(--dim);font-weight:400">_</span></h1>
+    <p class="subtitle">Compresseur d'images côté navigateur — ajustez la qualité, comparez avant/après, téléchargez. Aucun upload serveur.</p>
+    <div class="badges">
+      <span class="badge badge-g">Gratuit · Local</span>
+      <span class="badge badge-y">JPG · PNG · WebP</span>
+      <span class="badge badge-w">Aperçu en temps réel</span>
+    </div>
+  </header>
+
+  <aside>
+    <div class="s-group">
+      <span class="s-label">Outil</span>
+      <div class="s-item active"><span class="s-dot"></span>Compresseur</div>
+    </div>
+    <div class="s-group">
+      <span class="s-label">Formats</span>
+      <div class="s-item"><span class="s-dot"></span>JPG / JPEG</div>
+      <div class="s-item"><span class="s-dot"></span>PNG</div>
+      <div class="s-item"><span class="s-dot"></span>WebP</div>
+    </div>
+    <div class="s-group">
+      <span class="s-label">Paramètres</span>
+      <div class="s-item"><span class="s-dot"></span>Qualité ajustable</div>
+      <div class="s-item"><span class="s-dot"></span>Choix du format</div>
+      <div class="s-item"><span class="s-dot"></span>Aperçu avant/après</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="eyebrow">// Compression</div>
+    <h2>Compresser une image</h2>
+
+    <div class="info-box">
+      <strong>100% local.</strong> L'image ne quitte jamais votre appareil. La compression utilise le Canvas API du navigateur — rapide et sans limite de taille imposée par un serveur.
+    </div>
+
+    <div class="drop-zone" id="drop">
+      <input type="file" id="fileInput" accept="image/*">
+      <div class="drop-icon">⬆</div>
+      <div class="drop-title">Déposer une image ici</div>
+      <div class="drop-sub">JPG, PNG, WebP, BMP, GIF — ou cliquer pour parcourir</div>
+    </div>
+
+    <div id="workspace">
+
+      <!-- Controls -->
+      <div class="controls-card">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Qualité</span>
+          <div class="slider-wrap">
+            <input type="range" id="qualitySlider" min="1" max="100" value="80" oninput="onQuality(this)">
+            <span class="slider-val" id="qualityVal">80%</span>
+          </div>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Format</span>
+          <select id="formatSelect" onchange="recompress()">
+            <option value="image/jpeg">.JPG</option>
+            <option value="image/webp">.WebP</option>
+            <option value="image/png">.PNG</option>
+          </select>
+          <span id="savingBadge" class="saving-badge" style="margin-left:.5rem"></span>
+        </div>
+      </div>
+
+      <!-- Before / After -->
+      <div class="preview-grid">
+        <div class="preview-box">
+          <div class="preview-header">
+            <span class="preview-tag before">Original</span>
+            <span class="preview-size before" id="sizeOrig">—</span>
+          </div>
+          <div class="preview-img-wrap">
+            <img id="imgOrig" src="" alt="Original">
+          </div>
+        </div>
+        <div class="preview-box">
+          <div class="preview-header">
+            <span class="preview-tag after">Compressé</span>
+            <span class="preview-size after" id="sizeComp">—</span>
+          </div>
+          <div class="preview-img-wrap">
+            <img id="imgComp" src="" alt="Compressé">
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row" id="statsRow" style="margin-bottom:1.25rem">
+        <span>Dimensions : <strong id="statDims">—</strong></span>
+        <span>Original : <strong id="statOrig">—</strong></span>
+        <span>Compressé : <strong id="statComp">—</strong></span>
+        <span>Réduction : <strong id="statSaving">—</strong></span>
+      </div>
+
+      <!-- Actions -->
+      <div class="btn-row">
+        <button class="btn btn-primary" id="dlBtn" onclick="doDownload()">Télécharger →</button>
+        <button class="btn btn-ghost" onclick="reset()">← Nouvelle image</button>
+      </div>
+      <div id="status" style="margin-top:.75rem"></div>
+
+    </div>
+  </main>
+</div>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+let origFile = null
+let origDataUrl = null
+let compBlob = null
+
+const drop         = document.getElementById('drop')
+const fileInput    = document.getElementById('fileInput')
+const workspace    = document.getElementById('workspace')
+const qualSlider   = document.getElementById('qualitySlider')
+const qualVal      = document.getElementById('qualityVal')
+const formatSelect = document.getElementById('formatSelect')
+const imgOrig      = document.getElementById('imgOrig')
+const imgComp      = document.getElementById('imgComp')
+const sizeOrig     = document.getElementById('sizeOrig')
+const sizeComp     = document.getElementById('sizeComp')
+const statDims     = document.getElementById('statDims')
+const statOrig     = document.getElementById('statOrig')
+const statComp     = document.getElementById('statComp')
+const statSaving   = document.getElementById('statSaving')
+const savingBadge  = document.getElementById('savingBadge')
+const canvas       = document.getElementById('canvas')
+const statusEl     = document.getElementById('status')
+const dlBtn        = document.getElementById('dlBtn')
+
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]))
+drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('over') })
+drop.addEventListener('dragleave', ()=> drop.classList.remove('over'))
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handleFile(e.dataTransfer.files[0]) })
+
+function handleFile(f) {
+  if (!f || !f.type.startsWith('image/')) return
+  origFile = f
+
+  // Set default format based on input
+  const ext = f.name.split('.').pop().toLowerCase()
+  if (ext === 'png') formatSelect.value = 'image/png'
+  else if (ext === 'webp') formatSelect.value = 'image/webp'
+  else formatSelect.value = 'image/jpeg'
+
+  const reader = new FileReader()
+  reader.onload = e => {
+    origDataUrl = e.target.result
+    imgOrig.src = origDataUrl
+    sizeOrig.textContent = fmtSize(f.size)
+    statOrig.textContent = fmtSize(f.size)
+    imgOrig.onload = () => {
+      statDims.textContent = imgOrig.naturalWidth + ' × ' + imgOrig.naturalHeight + ' px'
+      workspace.classList.add('show')
+      drop.style.display = 'none'
+      recompress()
+    }
+  }
+  reader.readAsDataURL(f)
+}
+
+let debounceTimer = null
+function onQuality(el) {
+  const v = el.value
+  el.style.setProperty('--pct', v + '%')
+  qualVal.textContent = v + '%'
+  clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(recompress, 120)
+}
+
+function recompress() {
+  if (!origDataUrl) return
+  const img = new Image()
+  img.onload = () => {
+    canvas.width  = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext('2d')
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+    const fmt = formatSelect.value
+    if (fmt === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    ctx.drawImage(img, 0, 0)
+
+    const quality = parseInt(qualSlider.value) / 100
+    canvas.toBlob(blob => {
+      if (!blob) return
+      compBlob = blob
+      const url = URL.createObjectURL(blob)
+      // revoke previous
+      if (imgComp.src && imgComp.src.startsWith('blob:')) URL.revokeObjectURL(imgComp.src)
+      imgComp.src = url
+
+      const compSize = blob.size
+      const origSize = origFile.size
+      const pct = Math.round((1 - compSize / origSize) * 100)
+
+      sizeComp.textContent = fmtSize(compSize)
+      statComp.textContent = fmtSize(compSize)
+      statSaving.textContent = (pct > 0 ? '-' : '+') + Math.abs(pct) + '%'
+
+      savingBadge.textContent = pct > 0 ? '−' + pct + '% de poids' : '+' + Math.abs(pct) + '% (original plus léger)'
+      savingBadge.className = 'saving-badge' + (pct <= 0 ? ' warn' : '')
+    }, fmt, fmt === 'image/png' ? undefined : quality)
+  }
+  img.src = origDataUrl
+}
+
+function doDownload() {
+  if (!compBlob) return
+  const ext = formatSelect.value.split('/')[1].replace('jpeg','jpg')
+  const base = origFile.name.replace(/\.[^.]+$/, '')
+  const name = base + '_compressed.' + ext
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(compBlob)
+  a.download = name
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 2000)
+  showStatus('done', '✓  ' + name + ' — téléchargé avec succès')
+}
+
+function reset() {
+  origFile = null; origDataUrl = null; compBlob = null
+  imgOrig.src = ''; imgComp.src = ''
+  workspace.classList.remove('show')
+  drop.style.display = ''
+  fileInput.value = ''
+  hideStatus()
+}
+
+function showStatus(type, msg) { statusEl.className = 'show ' + type; statusEl.textContent = msg }
+function hideStatus() { statusEl.className = ''; statusEl.textContent = '' }
+function fmtSize(n) {
+  if (n < 1024) return n + ' o'
+  if (n < 1048576) return (n/1024).toFixed(1) + ' Ko'
+  return (n/1048576).toFixed(1) + ' Mo'
+}
+
+// Init slider gradient
+qualSlider.style.setProperty('--pct', '80%')
+</script>
+</body>
+</html>
